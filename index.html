@@ -222,6 +222,36 @@ body.fx-open .fpanel{transform:none;visibility:visible}
 @media (prefers-reduced-motion:reduce){.fpanel{transition:none}}
 @media (max-width:640px){.fpanel{left:0;width:auto}.fx-fab{font-size:19px;padding:8px 16px}}
 
+.sbx-btn{margin-left:auto;border:1px solid #3c8dbc;background:#0e639c;color:#fff;border-radius:4px;padding:3px 10px;font:600 12px system-ui,sans-serif;cursor:pointer;min-height:28px}
+.sbx-btn:hover{background:#1177bb}
+body.sbx-open{overflow:hidden}
+#sbx{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;background:#1e1e1e;color:#ccc;font:13px/1.4 -apple-system,"Segoe UI",system-ui,sans-serif}
+#sbx[hidden]{display:none}
+.sbx-title{height:34px;display:flex;align-items:center;gap:10px;padding:0 10px;background:#323233;color:#ccc;font-size:12.5px;justify-content:space-between}
+.sbx-dots i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;background:#ff5f57}.sbx-dots i+i{background:#febc2e}.sbx-dots i+i+i{background:#28c840}
+#sbx-close{background:transparent;color:#ccc;border:1px solid #555;border-radius:4px;padding:3px 10px;cursor:pointer;min-height:26px}#sbx-close:hover{background:#c42b1c;color:#fff;border-color:#c42b1c}
+.sbx-main{flex:1;display:flex;min-height:0}
+.sbx-act{width:46px;background:#333333;display:flex;flex-direction:column;align-items:center;gap:20px;padding-top:12px;font-size:20px;color:#858585}.sbx-act span:first-child{color:#fff;border-left:2px solid #fff;width:100%;text-align:center}
+.sbx-side{width:210px;background:#252526;padding:0;overflow:auto}
+.sbx-sh{padding:10px 18px;font-size:11px;letter-spacing:.06em;color:#bbb}.sbx-sh2{padding:3px 10px;font-size:11px;font-weight:700;color:#ccc}
+.sbx-file{padding:3px 26px;background:#37373d;color:#fff}
+.sbx-help{padding:14px 16px;color:#9d9d9d;font-size:12.5px;line-height:1.5}
+.sbx-edcol{flex:1;display:flex;flex-direction:column;min-width:0}
+.sbx-tabs{height:38px;display:flex;align-items:stretch;background:#252526}
+.sbx-tab{display:flex;align-items:center;padding:0 16px;background:#1e1e1e;color:#fff;border-top:1px solid #0e639c}
+.sbx-tools{margin-left:auto;display:flex;align-items:center;gap:8px;padding:0 10px}
+#sbx-query{width:min(420px,40vw);background:#3c3c3c;color:#eee;border:1px solid #555;border-radius:3px;padding:5px 8px;font:13px Menlo,Consolas,monospace}
+#sbx-run{background:#0e639c;color:#fff;border:0;border-radius:3px;padding:6px 14px;font-weight:600;cursor:pointer;min-height:30px}#sbx-run:hover{background:#1177bb}#sbx-run:disabled{opacity:.6}
+#sbx-run small{opacity:.7;font-weight:400;margin-left:4px}
+.sbx-ed{flex:1 1 60%;min-height:120px}
+.sbx-panel{flex:0 0 38%;display:flex;flex-direction:column;border-top:1px solid #414141;min-height:0}
+.sbx-ph{display:flex;gap:18px;align-items:center;padding:6px 16px;font-size:11px;letter-spacing:.05em;color:#969696}.sbx-ph .on{color:#e7e7e7;border-bottom:1px solid #e7e7e7}
+#sbx-clear{margin-left:auto;background:none;border:0;color:#aaa;cursor:pointer;font-size:14px}
+.sbx-term{flex:1;margin:0;padding:6px 16px 16px;overflow:auto;font:13px/1.5 Menlo,Consolas,"Liberation Mono",monospace;color:#ccc;white-space:pre-wrap;background:#1e1e1e}
+.sbx-term .err{color:#f48771}.sbx-term .dim{color:#808080}.sbx-term .cmd{color:#4ec9b0}
+#sbx-kl{flex:1;border:0;width:100%;background:#fff}
+.sbx-status{height:24px;display:flex;align-items:center;gap:16px;padding:0 12px;background:#007acc;color:#fff;font-size:12px}.sbx-sp{flex:1}
+@media(max-width:760px){.sbx-act,.sbx-side{display:none}#sbx-run small{display:none}#sbx-query{width:45vw}}
 .ls-fab{position:fixed;left:14px;bottom:72px;z-index:60;border:0;border-radius:22px;padding:10px 16px;min-height:44px;background:#1e5631;color:#fff;font:600 14px Lato,system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer}
 .ls-fab.on{background:#8b1a8b}
 .ls-pan{position:fixed;left:14px;bottom:124px;z-index:60;width:min(360px,calc(100vw - 28px));background:#fff;color:#222;border:1px solid #d9dfd9;border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.2);font-size:14px}
@@ -11263,5 +11293,260 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
   var q = null; try{ q = new URLSearchParams(location.search).get('room'); }catch(e){}
   var startRoom = clean(q) || store('rev_live_room');
   if(startRoom){ inp.value = startRoom; join(startRoom); }
+})();
+</script><script>/* Sandbox: a VS Code-style editor that opens over any code answer box and runs the code.
+   Python: Pyodide in a worker. Prolog: Scryer (WASM) in a worker. Rust: the official Rust Playground.
+   KLang: the course's KLang Web IDE, embedded. Edits flow back into the answer box (and so into Live share). */
+(function(){
+  var MONACO = 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs';
+  var PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+  var SCRYER = 'https://cdn.jsdelivr.net/npm/scryer@0.7.0/+esm';
+  var KLANG_IDE = 'https://klang.upd-dcs.work/';
+  var FILES = {python: 'main.py', rust: 'main.rs', prolog: 'main.pl', klang: 'main.kl'};
+  var LABEL = {python: 'Python', rust: 'Rust', prolog: 'Prolog', klang: 'KLang'};
+
+  function store(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  // ---------- layout ----------
+  var root = document.createElement('div');
+  root.id = 'sbx'; root.hidden = true;
+  root.innerHTML =
+    '<div class="sbx-title"><span class="sbx-dots"><i></i><i></i><i></i></span><span id="sbx-name">sandbox</span><button type="button" id="sbx-close" title="Close (Esc)">Close ✕</button></div>' +
+    '<div class="sbx-main">' +
+      '<nav class="sbx-act" aria-hidden="true"><span>⎘</span><span>⌕</span><span>⑂</span><span>▷</span></nav>' +
+      '<aside class="sbx-side"><div class="sbx-sh">EXPLORER</div><div class="sbx-sh2">▾ CS150-LE2</div><div class="sbx-file" id="sbx-file">main.py</div>' +
+        '<div class="sbx-help" id="sbx-help"></div></aside>' +
+      '<section class="sbx-edcol">' +
+        '<div class="sbx-tabs"><span class="sbx-tab" id="sbx-tab">main.py</span>' +
+          '<span class="sbx-tools"><input id="sbx-query" placeholder="?- query, e.g. member(X, [1,2])." autocomplete="off" spellcheck="false">' +
+          '<button type="button" id="sbx-run">▶ Run <small>Ctrl+Enter</small></button></span></div>' +
+        '<div class="sbx-ed" id="sbx-ed"></div>' +
+        '<div class="sbx-panel"><div class="sbx-ph"><span class="on">TERMINAL</span><span id="sbx-ph2">OUTPUT</span><button type="button" id="sbx-clear" title="Clear">⌫</button></div>' +
+          '<pre class="sbx-term" id="sbx-term"></pre><iframe id="sbx-kl" title="KLang Web IDE" hidden></iframe></div>' +
+      '</section>' +
+    '</div>' +
+    '<div class="sbx-status"><span id="sbx-lang">Python</span><span id="sbx-state">Ready</span><span id="sbx-live"></span><span class="sbx-sp"></span><span>UTF-8</span><span>Spaces: 4</span></div>';
+  document.body.appendChild(root);
+  var $ = function(id){ return document.getElementById(id); };
+  var term = $('sbx-term'), qin = $('sbx-query');
+
+  function out(text, cls){
+    var span = document.createElement('span');
+    if(cls) span.className = cls;
+    span.textContent = text;
+    term.appendChild(span);
+    term.scrollTop = term.scrollHeight;
+  }
+  function state(t){ $('sbx-state').textContent = t; }
+
+  // ---------- Monaco ----------
+  var monacoP = null, editor = null;
+  function loadMonaco(){
+    if(monacoP) return monacoP;
+    monacoP = new Promise(function(res, rej){
+      window.MonacoEnvironment = {getWorkerUrl: function(){
+        return URL.createObjectURL(new Blob(['self.MonacoEnvironment={baseUrl:"' + MONACO + '/../"};importScripts("' + MONACO + '/base/worker/workerMain.js");'], {type: 'text/javascript'}));
+      }};
+      var s = document.createElement('script');
+      s.src = MONACO + '/loader.min.js';
+      s.onerror = function(){ rej(new Error('editor library did not load')); };
+      s.onload = function(){
+        window.require.config({paths: {vs: MONACO}});
+        window.require(['vs/editor/editor.main'], function(){ defineLangs(window.monaco); res(window.monaco); }, rej);
+      };
+      document.head.appendChild(s);
+    });
+    return monacoP;
+  }
+  function defineLangs(m){
+    m.languages.register({id: 'prolog'});
+    m.languages.setMonarchTokensProvider('prolog', {tokenizer: {root: [
+      [/%.*$/, 'comment'], [/\/\*/, 'comment', '@cm'],
+      [/"([^"\\]|\\.)*"/, 'string'], [/'([^'\\]|\\.)*'/, 'string'],
+      [/[A-Z_][A-Za-z0-9_]*/, 'variable'], [/\d+(\.\d+)?/, 'number'],
+      [/:-|\?-|-->|#=|#\\=|#<==>|#==>|#\\\/|#<|#>|#=<|#>=|\bis\b|=\.\.|\\\+/, 'keyword'],
+      [/[a-z][A-Za-z0-9_]*(?=\()/, 'type'], [/[a-z][A-Za-z0-9_]*/, 'identifier']],
+      cm: [[/\*\//, 'comment', '@pop'], [/./, 'comment']]}});
+    m.languages.register({id: 'klang'});
+    m.languages.setMonarchTokensProvider('klang', {tokenizer: {root: [
+      [/#.*$/, 'comment'], [/"([^"\\]|\\.)*"/, 'string'],
+      [/\b(let|letrec|in|fn|match|type|if|then|else|do|unit)\b/, 'keyword'],
+      [/\b[A-Z][A-Za-z0-9_]*/, 'type'], [/\d+/, 'number'], [/=>|->|::|\+\+|[=<>+\-*\/|]/, 'operator']]}});
+  }
+
+  // ---------- runners ----------
+  function workerFrom(src, module){
+    var url = URL.createObjectURL(new Blob([src], {type: 'text/javascript'}));
+    return new Worker(url, module ? {type: 'module'} : undefined);
+  }
+  var PY_SRC =
+    'importScripts("' + PYODIDE + 'pyodide.js");' +
+    'var ready = loadPyodide({indexURL: "' + PYODIDE + '"}).then(function(py){' +
+    '  py.setStdout({batched: function(s){ postMessage({t: "out", s: s + "\\n"}); }});' +
+    '  py.setStderr({batched: function(s){ postMessage({t: "err", s: s + "\\n"}); }});' +
+    '  return py; });' +
+    'onmessage = async function(e){ var py = await ready; postMessage({t: "ready"});' +
+    '  try { await py.runPythonAsync(e.data); } catch(err){ postMessage({t: "err", s: String(err.message || err)}); }' +
+    '  postMessage({t: "done"}); };';
+  var PL_SRC =
+    'import { init, Prolog } from "' + SCRYER + '";' +
+    'var ready = init();' +
+    '["log","warn","error"].forEach(function(k){ console[k] = function(){ var s = Array.prototype.join.call(arguments, " "); if(/deprecated parameters/.test(s)) return; postMessage({t: k === "log" ? "out" : "err", s: s + "\\n"}); }; });' +
+    'onmessage = async function(e){ await ready; postMessage({t: "ready"});' +
+    '  var pl = new Prolog(), n = 0, q;' +
+    '  try { pl.consultText(e.data.code); } catch(err){ postMessage({t: "err", s: "consult error: " + err + "\\n"}); postMessage({t: "done"}); return; }' +
+    '  var goal = e.data.query.trim().replace(/\\.\\s*$/, "");' +
+    '  if(!goal){ postMessage({t: "out", s: "Program loaded. Type a query in the ?- box and press Run.\\n"}); postMessage({t: "done"}); return; }' +
+    '  try { q = pl.query("catch((" + goal + "), Err__, true).");' +
+    '    for(var a of q){ var b = a.bindings, parts = [], err = b.Err__;' +
+    '      if(err && !(err.var)){ postMessage({t: "err", s: "error: " + err.toString() + "\\n"}); q.return(); postMessage({t: "done"}); return; }' +
+    '      for(var k in b){ if(k === "Err__" || k.charAt(0) === "_") continue; parts.push(k + " = " + (b[k].var ? "_" : b[k].toString())); }' +
+    '      postMessage({t: "out", s: (parts.length ? parts.join(", ") : "true") + " ;\\n"});' +
+    '      if(++n >= 50){ postMessage({t: "err", s: "(stopped after 50 answers)\\n"}); q.return(); postMessage({t: "done"}); return; } }' +
+    '    postMessage({t: "out", s: "false.\\n"});' +
+    '  } catch(err){ postMessage({t: "err", s: "error: " + err + "\\n"}); }' +
+    '  postMessage({t: "done"}); };';
+
+  var workers = {}, busy = false, killTimer = null;
+  function runInWorker(lang, payload, timeoutMs, firstLoadMsg){
+    return new Promise(function(done){
+      var w = workers[lang];
+      if(!w){
+        w = workers[lang] = lang === 'python' ? workerFrom(PY_SRC, false) : workerFrom(PL_SRC, true);
+        w.loaded = false;
+        out(firstLoadMsg + '\n', 'dim');
+      }
+      var started = Date.now();
+      w.onmessage = function(e){
+        var m = e.data;
+        if(m.t === 'ready'){ if(!w.loaded){ w.loaded = true; started = Date.now(); arm(); } return; }
+        if(m.t === 'out') out(m.s); else if(m.t === 'err') out(m.s, 'err');
+        else if(m.t === 'done'){ clearTimeout(killTimer); done((Date.now() - started) + ' ms'); }
+      };
+      w.onerror = function(e){ out('worker error: ' + (e.message || 'failed to start') + '\n', 'err'); clearTimeout(killTimer); w.terminate(); delete workers[lang]; done('error'); };
+      function arm(){
+        clearTimeout(killTimer);
+        killTimer = setTimeout(function(){
+          w.terminate(); delete workers[lang];
+          out('\nStopped: still running after ' + (timeoutMs / 1000) + ' s (an infinite loop?). The runtime restarts on the next Run.\n', 'err');
+          done('timeout');
+        }, timeoutMs);
+      }
+      if(w.loaded) arm();
+      w.postMessage(payload);
+    });
+  }
+  function runRust(code){
+    var tests = /#\s*\[\s*test\s*\]/.test(code), hasMain = /\bfn\s+main\s*\(/.test(code);
+    out((tests ? 'cargo test' : 'cargo run') + ' (Rust Playground, edition 2024)\n', 'dim');
+    return fetch('https://play.rust-lang.org/execute', {method: 'POST', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({channel: 'stable', mode: 'debug', edition: '2024', crateType: (tests || !hasMain) ? 'lib' : 'bin',
+        tests: tests || !hasMain, code: code, backtrace: false})})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        var se = (d.stderr || '').split('\n').filter(function(l){ return !/^\s*(Compiling|Finished|Running|Doc-tests) /.test(l); }).join('\n');
+        var so = (d.stdout || '').replace(/\n*running 0 tests\n+test result: ok\. 0 passed[^\n]*\n*/g, '\n');
+        if(so.trim()) out(so.replace(/\n{3,}/g, '\n\n'));
+        if(se.trim()) out(se + '\n', d.success ? 'dim' : 'err');
+        if(d.error) out(d.error + '\n', 'err');
+        return d.success ? 'ok' : 'failed';
+      })
+      .catch(function(e){ out('Could not reach the Rust Playground: ' + e.message + '\n', 'err'); return 'error'; });
+  }
+
+  // ---------- open / close ----------
+  var cur = null; // {ta, lang, id}
+  var pushing = false;
+
+  function open(ta, lang){
+    cur = {ta: ta, lang: lang, id: ta.id.replace(/^t_/, '')};
+    root.hidden = false; document.body.classList.add('sbx-open');
+    var file = FILES[lang] || 'main.txt';
+    $('sbx-name').textContent = file + ' — ' + cur.id.replace(/_/g, '.') + ' — CS150 Sandbox';
+    $('sbx-file').textContent = file; $('sbx-tab').textContent = file;
+    $('sbx-lang').textContent = LABEL[lang] || lang;
+    var isPl = lang === 'prolog', isKl = lang === 'klang';
+    qin.hidden = !isPl; qin.value = store('sbx_q_' + cur.id) || '';
+    $('sbx-kl').hidden = !isKl; term.hidden = isKl;
+    $('sbx-run').innerHTML = isKl ? '⧉ Copy code' : '▶ Run <small>Ctrl+Enter</small>';
+    $('sbx-ph2').textContent = isKl ? 'KLANG WEB IDE' : 'OUTPUT';
+    $('sbx-help').innerHTML = esc({
+      python: 'Runs Python 3.12 in your browser (Pyodide). First run downloads the runtime, about 10 s.',
+      rust: 'Compiles on the official Rust Playground (edition 2024). With #[test] functions it runs the tests; with fn main it runs main.',
+      prolog: 'Scryer Prolog in your browser. The editor is your program file; type the query in the ?- box. clpz and clpb work. write/format output is not shown.',
+      klang: 'KLang only runs in the course’s KLang Web IDE, shown in the panel below. Press Copy code, then paste it there.'
+    }[lang] || '');
+    if(isKl && !$('sbx-kl').src) $('sbx-kl').src = KLANG_IDE;
+    term.textContent = '';
+    state('Loading editor…');
+    loadMonaco().then(function(m){
+      var ml = {python: 'python', rust: 'rust', prolog: 'prolog', klang: 'klang'}[lang] || 'plaintext';
+      if(!editor){
+        editor = m.editor.create($('sbx-ed'), {value: '', language: ml, theme: 'vs-dark', automaticLayout: true, fontSize: 14,
+          minimap: {enabled: false}, tabSize: 4, insertSpaces: true, scrollBeyondLastLine: false, renderWhitespace: 'selection'});
+        editor.onDidChangeModelContent(function(){
+          if(pushing || !cur) return;
+          cur.ta.value = editor.getValue();
+          cur.ta.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+        editor.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.Enter, run);
+      }
+      m.editor.setModelLanguage(editor.getModel(), ml);
+      pushing = true; editor.setValue(ta.value); pushing = false;
+      editor.focus(); state('Ready');
+    }, function(e){ state('Editor failed to load: ' + e.message); out('The editor library could not load. Check your connection.\n', 'err'); });
+    var live = document.querySelector('.ls-fab.on');
+    $('sbx-live').textContent = live ? '● ' + live.textContent : '';
+  }
+  function close(){
+    root.hidden = true; document.body.classList.remove('sbx-open');
+    if(cur){ var ta = cur.ta; cur = null; ta.focus(); }
+  }
+  // answer box changed from outside (Live share): mirror it into the editor
+  document.addEventListener('input', function(ev){
+    if(!cur || !editor || ev.target !== cur.ta || pushing) return;
+    var v = cur.ta.value;
+    if(v !== editor.getValue()){
+      var pos = editor.getPosition();
+      pushing = true; editor.setValue(v); pushing = false;
+      if(pos) editor.setPosition(pos);
+    }
+  }, true);
+
+  function run(){
+    if(!cur || busy) return;
+    var code = editor ? editor.getValue() : cur.ta.value, lang = cur.lang, p;
+    if(lang === 'klang'){
+      (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(
+        function(){ state('Copied. Paste it into the KLang IDE below (Ctrl+V).'); },
+        function(){ state('Copy failed: select all in the editor and copy by hand.'); });
+      return;
+    }
+    busy = true; $('sbx-run').disabled = true; state('Running…');
+    out((term.textContent ? '\n' : '') + '$ run ' + FILES[lang] + (lang === 'prolog' && qin.value.trim() ? '   ?- ' + qin.value.trim() : '') + '\n', 'cmd');
+    if(lang === 'python') p = runInWorker('python', code, 15000, 'Starting Python (first run downloads ~10 MB)…');
+    else if(lang === 'prolog'){ store('sbx_q_' + cur.id, qin.value); p = runInWorker('prolog', {code: code, query: qin.value}, 10000, 'Starting Scryer Prolog (first run downloads ~6 MB)…'); }
+    else p = runRust(code);
+    p.then(function(r){ busy = false; $('sbx-run').disabled = false; state('Finished: ' + r); });
+  }
+
+  $('sbx-run').onclick = run;
+  $('sbx-close').onclick = close;
+  $('sbx-clear').onclick = function(){ term.textContent = ''; };
+  qin.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); run(); } });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !root.hidden){ e.preventDefault(); close(); } });
+
+  // ---------- buttons on every code answer box ----------
+  document.querySelectorAll('.ced').forEach(function(ced){
+    var ta = ced.querySelector('textarea.mine'), head = ced.querySelector('.ced-h');
+    if(!ta || !head) return;
+    var lang = ced.getAttribute('data-lang');
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'sbx-btn';
+    b.textContent = lang === 'klang' ? 'Open sandbox (KLang IDE)' : 'Open sandbox ▶ Run';
+    b.onclick = function(){ open(ta, lang); };
+    head.appendChild(b);
+  });
 })();
 </script></body></html>
