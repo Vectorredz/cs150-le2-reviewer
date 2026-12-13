@@ -11316,7 +11316,8 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
   pan.querySelector('#ls-leave').onclick = function(){ leave(false); };
   pan.querySelector('#ls-copy').onclick = function(){
     var r = clean(inp.value) || room; if(!r){ inp.focus(); return; }
-    var link = location.origin + location.pathname + '?room=' + encodeURIComponent(r);
+    var site = /^https?:$/.test(location.protocol) && location.hostname.indexOf('github.io') >= 0 ? location.origin + location.pathname : 'https://vectorredz.github.io/cs150-le2-reviewer/';
+    var link = site + '?room=' + encodeURIComponent(r);
     (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(
       function(){ status('Invite link copied: ' + link, !!client); },
       function(){ status('Send this link: ' + link, !!client); });
