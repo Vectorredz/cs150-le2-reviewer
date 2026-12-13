@@ -11221,7 +11221,7 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
 (function(){
   var BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
   var LIB = 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';
-  var BASE = 'cs150le2rev/v1/';
+  var BASE = 'cs150le2rev/v2/';
   var me = Math.random().toString(36).slice(2, 10);
   var client = null, room = '', applying = false, timers = {}, seen = {}, brokerIx = 0;
 
@@ -11240,7 +11240,7 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     '<div class="ls-row"><input id="ls-name" maxlength="20" placeholder="your name (shown to your friend)" autocomplete="off"></div>' +
     '<p class="ls-st" id="ls-st">Not connected.</p>' +
     '<div id="ls-peers"></div>' +
-    '<p class="ls-note">When you join, whichever copy of a box was edited last wins, yours or the room\'s. Anyone who knows the room code can see and edit it, so pick something hard to guess.</p>';
+    '<p class="ls-note">You can both type in the same box at the same time; edits merge. When you join, a box you changed while offline replaces the room\'s copy if your change is newer. Anyone who knows the room code can see and edit it, so pick something hard to guess.</p>';
   document.body.appendChild(fab); document.body.appendChild(pan);
   var inp = pan.querySelector('#ls-room'), st = pan.querySelector('#ls-st'), nameIn = pan.querySelector('#ls-name'), peersEl = pan.querySelector('#ls-peers');
   nameIn.value = store('rev_live_name') || '';
@@ -11254,41 +11254,96 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
   }
   function clean(r){ return (r || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 40); }
 
-  function boxes(){ return document.querySelectorAll('textarea.mine[id^="t_"]'); }
+  // ---------------- text sync: a CRDT (Yjs) per answer box ----------------
+  // Every box is a shared Y.Text. Local typing becomes small insert/delete operations;
+  // operations from both people merge, so two people can type in the same box at once.
+  var YJS = 'https://cdn.jsdelivr.net/npm/yjs@13.6.20/+esm';
+  var docs = {}, joinedAt = 0;
 
-  function apply(id, text){
-    var ta = document.getElementById(id); if(!ta || ta.value === text) return;
-    var focused = document.activeElement === ta, s = ta.selectionStart, e = ta.selectionEnd;
+  function b64(u){ var s = ''; for(var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+  function unb64(s){ var b = atob(s), u = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+
+  function getDoc(id){
+    var d = docs[id]; if(d) return d;
+    var Y = window.Y, doc = new Y.Doc();
+    d = docs[id] = {doc: doc, text: doc.getText('t'), synced: false, snapTimer: null};
+    doc.on('update', function(u, origin){
+      if(origin === 'remote' || !client || !client.connected) return;
+      client.publish(BASE + room + '/u/' + id, JSON.stringify({c: me, u: b64(u)}), {qos: 1});
+      clearTimeout(d.snapTimer);
+      d.snapTimer = setTimeout(function(){ snapshot(id); }, 1500);
+    });
+    return d;
+  }
+  function snapshot(id){
+    var d = docs[id]; if(!d || !client || !client.connected) return;
+    client.publish(BASE + room + '/s/' + id, JSON.stringify({c: me, t: Date.now(), u: b64(window.Y.encodeStateAsUpdate(d.doc))}), {retain: true, qos: 1});
+  }
+  // make the shared text equal to `next` using the smallest edit (common prefix and suffix kept)
+  function pushText(d, next){
+    var cur = d.text.toString(); if(cur === next) return;
+    var a = 0, maxA = Math.min(cur.length, next.length);
+    while(a < maxA && cur.charCodeAt(a) === next.charCodeAt(a)) a++;
+    var b = 0, maxB = Math.min(cur.length, next.length) - a;
+    while(b < maxB && cur.charCodeAt(cur.length - 1 - b) === next.charCodeAt(next.length - 1 - b)) b++;
+    d.doc.transact(function(){
+      if(cur.length - a - b > 0) d.text.delete(a, cur.length - a - b);
+      if(next.length - a - b > 0) d.text.insert(a, next.slice(a, next.length - b));
+    }, 'local');
+  }
+  // show the shared text in the box, keeping my own cursor where it was in the text
+  function showText(id, d, rel){
+    var ta = document.getElementById(id), v = d.text.toString();
+    if(!ta || ta.value === v) return;
+    var focused = document.activeElement === ta;
     applying = true;
-    ta.value = text;
+    ta.value = v;
     ta.dispatchEvent(new Event('input', {bubbles: true}));
     applying = false;
-    if(focused){ var n = text.length; ta.setSelectionRange(Math.min(s, n), Math.min(e, n)); }
+    if(focused && rel){
+      var Y = window.Y, s = Y.createAbsolutePositionFromRelativePosition(rel[0], d.doc), e = Y.createAbsolutePositionFromRelativePosition(rel[1], d.doc);
+      if(s && e) ta.setSelectionRange(s.index, e.index);
+    }
   }
-
-  function send(id){
-    if(!client || !client.connected) return;
-    var ta = document.getElementById(id); if(!ta) return;
-    var t = Date.now(); seen[id] = t;
-    client.publish(BASE + room + '/' + id, JSON.stringify({c: me, t: t, v: ta.value}), {retain: true, qos: 1});
+  function remote(id, m, isSnap){
+    var d = getDoc(id), ta = document.getElementById(id), Y = window.Y, rel = null;
+    if(ta && document.activeElement === ta && d.text.toString() === ta.value)
+      rel = [Y.createRelativePositionFromTypeIndex(d.text, ta.selectionStart), Y.createRelativePositionFromTypeIndex(d.text, ta.selectionEnd)];
+    try{ Y.applyUpdate(d.doc, unb64(m.u), 'remote'); }catch(e){ return; }
+    if(!d.synced){
+      d.synced = true;
+      var mine = +(store('rev_lt_' + id) || 0);
+      // first contact with the room's copy: if my offline copy is newer, it replaces the room's text
+      if(ta && ta.value.trim() && isSnap && mine > (m.t || 0) && ta.value !== d.text.toString()){ pushText(d, ta.value); return; }
+    }
+    showText(id, d, rel);
   }
 
   document.addEventListener('input', function(ev){
     var ta = ev.target;
     if(applying || !ta.matches || !ta.matches('textarea.mine[id^="t_"]')) return;
     store('rev_lt_' + ta.id, String(Date.now()));
-    if(!room) return;
+    if(!room || !window.Y || !client) return;
     if(follow){ setFollow(null); }
     presenceSoon();
-    clearTimeout(timers[ta.id]);
-    timers[ta.id] = setTimeout(function(){ send(ta.id); }, 250);
+    var d = getDoc(ta.id); d.synced = true;
+    pushText(d, ta.value);
   });
 
   function loadLib(cb){
-    if(window.mqtt) return cb();
-    var s = document.createElement('script'); s.src = LIB;
-    s.onload = cb; s.onerror = function(){ status('Could not load the live-share library (offline, or this copy blocks it).'); };
-    document.head.appendChild(s);
+    var gotMqtt = !!window.mqtt, gotY = !!window.Y;
+    function maybe(){ if(gotMqtt && gotY) cb(); }
+    if(!gotMqtt){
+      var s = document.createElement('script'); s.src = LIB;
+      s.onload = function(){ gotMqtt = true; maybe(); };
+      s.onerror = function(){ status('Could not load the live-share library (offline, or this copy blocks it).'); };
+      document.head.appendChild(s);
+    }
+    if(!gotY){
+      import(YJS).then(function(mod){ window.Y = mod; gotY = true; maybe(); },
+        function(){ status('Could not load the live-editing library (offline, or this copy blocks it).'); });
+    }
+    maybe();
   }
 
   function connect(){
@@ -11298,23 +11353,29 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
       will: {topic: BASE + room + '/~p/' + me, payload: JSON.stringify({c: me, gone: 1}), qos: 0, retain: false}});
     var opened = false;
     client.on('connect', function(){
-      opened = true;
+      opened = true; joinedAt = Date.now();
       client.subscribe(BASE + room + '/#', {qos: 1});
       client.publish(BASE + room + '/~p/' + me, JSON.stringify({c: me, hello: 1}), {qos: 0});
       presenceSoon();
-      status('Connected to room "' + room + '". Edits sync live.', true);
+      status('Connected to room "' + room + '". You can both type in the same box at once.', true);
+      // boxes I already have text in but the room has never seen: share them after the room's copies arrive
+      setTimeout(function(){   // random wait so two people joining together do not both seed the same box
+        if(!client || !client.connected) return;
+        [].forEach.call(document.querySelectorAll('textarea.mine[id^="t_"]'), function(ta){
+          if(!ta.value.trim() || (docs[ta.id] && docs[ta.id].synced)) return;
+          if(!store('rev_lt_' + ta.id)) return;      // never typed here: nothing to share
+          var d = getDoc(ta.id); d.synced = true; pushText(d, ta.value);
+        });
+      }, 2500 + Math.random() * 2500);
     });
     client.on('message', function(topic, buf){
-      var id = topic.slice((BASE + room + '/').length), m;
+      var rest = topic.slice((BASE + room + '/').length), m;
       try{ m = JSON.parse(buf.toString()); }catch(e){ return; }
-      if(id.indexOf('~p/') === 0){ if(m && m.c !== me) onPresence(m); return; }
-      if(!m || m.c === me || typeof m.v !== 'string') return;
-      if(seen[id] && m.t <= seen[id]) return;
-      var ta = document.getElementById(id), mine = +(store('rev_lt_' + id) || 0);
-      if(ta && ta.value.trim() && mine > m.t){ send(id); return; }   // my copy is newer: keep it and share it
-      seen[id] = m.t;
-      apply(id, m.v);
-      store('rev_lt_' + id, String(m.t));
+      if(!m) return;
+      if(rest.indexOf('~p/') === 0){ if(m.c !== me) onPresence(m); return; }
+      if(m.c === me || typeof m.u !== 'string') return;
+      if(rest.indexOf('u/') === 0) remote(rest.slice(2), m, false);
+      else if(rest.indexOf('s/') === 0) remote(rest.slice(2), m, true);
     });
     client.on('offline', function(){ status('Reconnecting…'); });
     client.on('error', function(){
@@ -11333,7 +11394,7 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
       var c = client; client = null; setTimeout(function(){ c.end(true); }, 200);
     }
     Object.keys(peers).forEach(dropPeer); setFollow(null);
-    room = ''; seen = {};
+    room = ''; seen = {}; docs = {};
     if(!silent){ store('rev_live_room', null); status('Not connected.'); }
   }
 
@@ -11733,9 +11794,15 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     if(!cur || !editor || ev.target !== cur.ta || pushing) return;
     var v = cur.ta.value;
     if(v !== editor.getValue()){
-      var pos = editor.getPosition();
-      pushing = true; editor.setValue(v); pushing = false;
-      if(pos) editor.setPosition(pos);
+      // replace only the changed middle part, so my cursor and selection stay put
+      var model = editor.getModel(), o = editor.getValue(), a = 0, b = 0;
+      var n = Math.min(o.length, v.length);
+      while(a < n && o.charCodeAt(a) === v.charCodeAt(a)) a++;
+      while(b < n - a && o.charCodeAt(o.length - 1 - b) === v.charCodeAt(v.length - 1 - b)) b++;
+      var r = window.monaco.Range.fromPositions(model.getPositionAt(a), model.getPositionAt(o.length - b));
+      pushing = true;
+      model.pushEditOperations(editor.getSelections(), [{range: r, text: v.slice(a, v.length - b), forceMoveMarkers: false}], function(){ return null; });
+      pushing = false;
     }
   }, true);
 
