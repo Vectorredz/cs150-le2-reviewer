@@ -258,6 +258,14 @@ body.sbx-open{overflow:hidden}
 .ls-pan p{margin:6px 0}.ls-row{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}
 .ls-pan input{flex:1 1 160px;font-size:16px;padding:8px;border:1px solid #c9d1c9;border-radius:6px}
 .ls-pan button{min-height:40px;padding:6px 12px;border:1px solid #1e5631;border-radius:6px;background:#f3f8f3;color:#1e5631;font-weight:700;cursor:pointer}
+.ls-has{outline:2px solid var(--ls-c);outline-offset:2px;border-radius:6px}
+.ls-tag{display:inline-block;color:#fff;font:700 11.5px system-ui,sans-serif;padding:2px 8px;border-radius:4px 4px 0 0;margin:4px 0 0}
+.ls-tag.in-ced{margin:0;border-radius:0 0 4px 0;position:relative;z-index:3}
+.ls-caret{position:absolute;width:2px;z-index:4;pointer-events:none}
+.ls-caret::after{content:attr(data-n);position:absolute;left:0;top:-15px;background:var(--ls-c);color:#fff;font:700 10px system-ui,sans-serif;padding:0 4px;border-radius:3px;white-space:nowrap}
+.ls-mb{border-left:2px solid #e91e63;margin-left:-1px;position:relative}.ls-mb::after{content:"";position:absolute;left:-2px;top:-14px;color:#fff;font:700 10px/14px system-ui,sans-serif;padding:0 4px;border-radius:3px 3px 3px 0;white-space:nowrap;z-index:5;pointer-events:none}
+.ls-peer{display:flex;align-items:center;gap:8px;margin:6px 0}.ls-dot{width:10px;height:10px;border-radius:50%;flex:none}.ls-pt{flex:1;overflow-wrap:anywhere}
+.ls-pan #ls-name{flex:1 1 100%}
 .ls-st{font-weight:700;color:#1e5631;overflow-wrap:anywhere}.ls-note{font-size:12.5px;color:#666}
 @media print{.ls-fab,.ls-pan{display:none!important}}
 /* ===== LE2 additions ===== */
@@ -11229,13 +11237,21 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     '<div class="ls-row"><input id="ls-room" maxlength="40" placeholder="room code, e.g. louis-ana-7" autocomplete="off">' +
     '<button type="button" id="ls-join">Join</button></div>' +
     '<div class="ls-row"><button type="button" id="ls-copy">Copy invite link</button><button type="button" id="ls-leave">Leave</button></div>' +
+    '<div class="ls-row"><input id="ls-name" maxlength="20" placeholder="your name (shown to your friend)" autocomplete="off"></div>' +
     '<p class="ls-st" id="ls-st">Not connected.</p>' +
+    '<div id="ls-peers"></div>' +
     '<p class="ls-note">When you join, whichever copy of a box was edited last wins, yours or the room\'s. Anyone who knows the room code can see and edit it, so pick something hard to guess.</p>';
   document.body.appendChild(fab); document.body.appendChild(pan);
-  var inp = pan.querySelector('#ls-room'), st = pan.querySelector('#ls-st');
+  var inp = pan.querySelector('#ls-room'), st = pan.querySelector('#ls-st'), nameIn = pan.querySelector('#ls-name'), peersEl = pan.querySelector('#ls-peers');
+  nameIn.value = store('rev_live_name') || '';
+  nameIn.addEventListener('input', function(){ store('rev_live_name', nameIn.value.trim()); presenceSoon(); });
   fab.onclick = function(){ pan.hidden = !pan.hidden; if(!pan.hidden) inp.focus(); };
 
-  function status(t, on){ st.textContent = t; fab.classList.toggle('on', !!on); fab.textContent = on ? 'Live: ' + room : 'Live share'; }
+  function status(t, on){ st.textContent = t; fab.classList.toggle('on', !!on); fabLabel(); }
+  function fabLabel(){
+    var on = fab.classList.contains('on'), f = follow && peers[follow];
+    fab.textContent = !on ? 'Live share' : f ? 'Following ' + f.name : 'Live: ' + room;
+  }
   function clean(r){ return (r || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 40); }
 
   function boxes(){ return document.querySelectorAll('textarea.mine[id^="t_"]'); }
@@ -11262,6 +11278,8 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     if(applying || !ta.matches || !ta.matches('textarea.mine[id^="t_"]')) return;
     store('rev_lt_' + ta.id, String(Date.now()));
     if(!room) return;
+    if(follow){ setFollow(null); }
+    presenceSoon();
     clearTimeout(timers[ta.id]);
     timers[ta.id] = setTimeout(function(){ send(ta.id); }, 250);
   });
@@ -11276,16 +11294,20 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
   function connect(){
     var url = BROKERS[brokerIx % BROKERS.length];
     status('Connecting…');
-    client = window.mqtt.connect(url, {clientId: 'rev-' + me + '-' + Date.now().toString(36), connectTimeout: 8000, reconnectPeriod: 3000, clean: true});
+    client = window.mqtt.connect(url, {clientId: 'rev-' + me + '-' + Date.now().toString(36), connectTimeout: 8000, reconnectPeriod: 3000, clean: true,
+      will: {topic: BASE + room + '/~p/' + me, payload: JSON.stringify({c: me, gone: 1}), qos: 0, retain: false}});
     var opened = false;
     client.on('connect', function(){
       opened = true;
       client.subscribe(BASE + room + '/#', {qos: 1});
+      client.publish(BASE + room + '/~p/' + me, JSON.stringify({c: me, hello: 1}), {qos: 0});
+      presenceSoon();
       status('Connected to room "' + room + '". Edits sync live.', true);
     });
     client.on('message', function(topic, buf){
       var id = topic.slice((BASE + room + '/').length), m;
       try{ m = JSON.parse(buf.toString()); }catch(e){ return; }
+      if(id.indexOf('~p/') === 0){ if(m && m.c !== me) onPresence(m); return; }
       if(!m || m.c === me || typeof m.v !== 'string') return;
       if(seen[id] && m.t <= seen[id]) return;
       var ta = document.getElementById(id), mine = +(store('rev_lt_' + id) || 0);
@@ -11306,7 +11328,11 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     loadLib(connect);
   }
   function leave(silent){
-    if(client){ client.end(true); client = null; }
+    if(client){
+      try{ client.publish(BASE + room + '/~p/' + me, JSON.stringify({c: me, gone: 1}), {qos: 0}); }catch(e){}
+      var c = client; client = null; setTimeout(function(){ c.end(true); }, 200);
+    }
+    Object.keys(peers).forEach(dropPeer); setFollow(null);
     room = ''; seen = {};
     if(!silent){ store('rev_live_room', null); status('Not connected.'); }
   }
@@ -11323,6 +11349,145 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
       function(){ status('Send this link: ' + link, !!client); });
   };
 
+
+  // ---------------- presence: friend cursors and Follow ----------------
+  var peers = {}, follow = null, lastBox = '', lastOff = 0, presTimer = null, styleEl = document.createElement('style');
+  document.head.appendChild(styleEl);
+  function colorOf(id){ var h = 0; for(var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360; return 'hsl(' + h + ',75%,45%)'; }
+  function myName(){ return nameIn.value.trim() || ('Guest ' + me.slice(0, 3)); }
+  function label(boxId){ return boxId ? boxId.replace(/^t_/, '').replace(/_/g, '.').toUpperCase() : 'nowhere yet'; }
+
+  function myPos(){
+    var S = window.SBX, cur = S && S.cur(), ed = S && S.editor();
+    if(cur && ed && ed.getModel()){ lastBox = cur.ta.id; var pos = ed.getPosition(); lastOff = pos ? ed.getModel().getOffsetAt(pos) : 0; return {box: lastBox, off: lastOff, sbx: true}; }
+    var a = document.activeElement;
+    if(a && a.matches && a.matches('textarea.mine[id^="t_"]')){ lastBox = a.id; lastOff = a.selectionStart || 0; }
+    return {box: lastBox, off: lastOff, sbx: false};
+  }
+  function presenceNow(){
+    if(!client || !client.connected || !room) return;
+    var p = myPos();
+    client.publish(BASE + room + '/~p/' + me, JSON.stringify({c: me, n: myName(), box: p.box, off: p.off, sbx: p.sbx, t: Date.now()}), {qos: 0});
+  }
+  function presenceSoon(){ clearTimeout(presTimer); presTimer = setTimeout(presenceNow, 120); }
+  document.addEventListener('focusin', presenceSoon);
+  document.addEventListener('selectionchange', function(){ var a = document.activeElement; if(a && a.matches && a.matches('textarea.mine')) presenceSoon(); });
+  document.addEventListener('sbx-presence', function(){ presenceSoon(); renderAll(); });
+  setInterval(function(){
+    presenceNow();
+    var now = Date.now();
+    Object.keys(peers).forEach(function(id){ if(now - peers[id].seen > 25000) dropPeer(id); });
+  }, 8000);
+
+  function onPresence(m){
+    if(m.hello){ presenceSoon(); return; }
+    if(m.gone){ dropPeer(m.c); return; }
+    var p = peers[m.c];
+    if(!p){
+      p = peers[m.c] = {id: m.c, color: colorOf(m.c), dec: []};
+      styleEl.textContent += '.ls-mc-' + m.c + '{border-left:2px solid ' + p.color + ';margin-left:-1px}' +
+        '.ls-ml-' + m.c + '::after{content:attr(data-n);}';
+    }
+    var moved = p.box !== m.box || p.sbx !== m.sbx;
+    p.name = String(m.n || 'Friend').slice(0, 20); p.box = m.box || ''; p.off = +m.off || 0; p.sbx = !!m.sbx; p.seen = Date.now();
+    renderPeer(p); listPeers();
+    if(follow === p.id) followTo(p, moved);
+  }
+  function dropPeer(id){
+    var p = peers[id]; if(!p) return;
+    clearMarks(p);
+    var ed = window.SBX && window.SBX.editor(); if(ed && p.dec.length) p.dec = ed.deltaDecorations(p.dec, []);
+    delete peers[id];
+    if(follow === id) setFollow(null);
+    listPeers();
+  }
+  function clearMarks(p){
+    if(p.boxEl){ p.boxEl.classList.remove('ls-has'); p.boxEl.style.removeProperty('--ls-c'); }
+    if(p.tag) p.tag.remove(); if(p.caret) p.caret.remove();
+    p.boxEl = p.tag = p.caret = null;
+  }
+  function renderAll(){ Object.keys(peers).forEach(function(id){ renderPeer(peers[id]); }); }
+
+  var measure = document.createElement('canvas').getContext('2d');
+  function renderPeer(p){
+    clearMarks(p);
+    var ta = p.box && document.getElementById(p.box);
+    if(ta){
+      var ced = ta.closest('.ced'), host = ced || ta;
+      p.boxEl = host; host.classList.add('ls-has'); host.style.setProperty('--ls-c', p.color);
+      var tag = document.createElement('span');
+      tag.className = 'ls-tag'; tag.style.background = p.color;
+      tag.textContent = p.name + (p.sbx ? ' (in sandbox)' : ' is here');
+      (ced || ta.parentNode).insertBefore(tag, ced ? ced.firstChild : ta);
+      if(ced) tag.classList.add('in-ced');
+      p.tag = tag;
+      if(ced){   // draw their caret on the monospace code box
+        var cs = getComputedStyle(ta), before = ta.value.slice(0, p.off), lines = before.split('\n');
+        measure.font = cs.font || (cs.fontSize + ' ' + cs.fontFamily);
+        var lh = parseFloat(cs.lineHeight) || 21, cw = measure.measureText('M').width;
+        var caret = document.createElement('span');
+        caret.className = 'ls-caret'; caret.style.background = p.color;
+        caret.style.top = (parseFloat(cs.paddingTop) + (lines.length - 1) * lh) + 'px';
+        caret.style.left = (parseFloat(cs.paddingLeft) + lines[lines.length - 1].length * cw - ta.scrollLeft) + 'px';
+        caret.style.height = lh + 'px';
+        caret.setAttribute('data-n', p.name); caret.style.setProperty('--ls-c', p.color);
+        ta.parentNode.appendChild(caret); p.caret = caret;
+      }
+    }
+    // their cursor inside my sandbox editor, when we are on the same box
+    var S = window.SBX, cur = S && S.cur(), ed = S && S.editor(), M = window.monaco;
+    if(ed && M){
+      var decs = [];
+      if(cur && cur.ta.id === p.box && ed.getModel()){
+        var pos = ed.getModel().getPositionAt(Math.min(p.off, ed.getModel().getValueLength()));
+        decs.push({range: new M.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column),
+          options: {beforeContentClassName: 'ls-mb ls-mb-' + p.id, stickiness: 1, hoverMessage: {value: p.name}}});
+        var rule = '.ls-mb-' + p.id + '{border-left-color:' + p.color + '}.ls-mb-' + p.id + '::after{content:' + JSON.stringify(p.name) + ';background:' + p.color + '}';
+        if(p.rule !== rule){ styleEl.textContent = styleEl.textContent.split(p.rule || '\u0000').join('') + rule; p.rule = rule; }
+      }
+      p.dec = ed.deltaDecorations(p.dec, decs);
+    }
+  }
+
+  function listPeers(){
+    var ids = Object.keys(peers);
+    peersEl.innerHTML = '';
+    if(!ids.length){ if(room) peersEl.innerHTML = '<p class="ls-note">Nobody else here yet.</p>'; return; }
+    ids.forEach(function(id){
+      var p = peers[id], row = document.createElement('div');
+      row.className = 'ls-peer';
+      var dot = document.createElement('span'); dot.className = 'ls-dot'; dot.style.background = p.color;
+      var txt = document.createElement('span'); txt.className = 'ls-pt';
+      txt.textContent = p.name + ': ' + label(p.box) + (p.sbx ? ' (sandbox)' : '');
+      var b = document.createElement('button'); b.type = 'button';
+      b.textContent = follow === id ? 'Stop following' : 'Follow';
+      b.onclick = function(){ var on = follow !== id; setFollow(on ? id : null); if(on) pan.hidden = true; };
+      row.appendChild(dot); row.appendChild(txt); row.appendChild(b);
+      peersEl.appendChild(row);
+    });
+  }
+  function setFollow(id){
+    follow = id; listPeers(); fabLabel();
+    if(id && peers[id]) followTo(peers[id], true);
+  }
+  function followTo(p, moved){
+    var ta = p.box && document.getElementById(p.box), S = window.SBX;
+    if(!ta) return;
+    if(ta.offsetParent === null){   // their box is in a part I am not showing: switch tabs
+      var part = ta.closest('.part'), tab = part && document.querySelector('.ptab[data-show="' + part.getAttribute('data-part') + '"]');
+      if(tab) tab.click();
+    }
+    var cur = S && S.cur();
+    if(p.sbx){
+      if(!cur || cur.ta !== ta){ var btn = ta.closest('.ced') && ta.closest('.ced').querySelector('.sbx-btn'); if(btn) btn.click(); }
+      var ed = S && S.editor();
+      if(ed && ed.getModel()){ var pos = ed.getModel().getPositionAt(Math.min(p.off, ed.getModel().getValueLength())); ed.revealPositionInCenterIfOutsideViewport(pos); }
+    } else {
+      if(cur) S.close();
+      var r = (p.caret || ta).getBoundingClientRect();
+      if(moved || r.top < 60 || r.bottom > window.innerHeight - 40) (p.caret || ta).scrollIntoView({block: 'center', behavior: 'instant'});
+    }
+  }
   var q = null; try{ q = new URLSearchParams(location.search).get('room'); }catch(e){}
   var startRoom = clean(q) || store('rev_live_room');
   if(startRoom){ inp.value = startRoom; join(startRoom); }
@@ -11548,10 +11713,12 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
           cur.ta.dispatchEvent(new Event('input', {bubbles: true}));
         });
         editor.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.Enter, run);
+        editor.onDidChangeCursorPosition(function(){ document.dispatchEvent(new Event('sbx-presence')); });
       }
       m.editor.setModelLanguage(editor.getModel(), ml);
       pushing = true; editor.setValue(ta.value); pushing = false;
       editor.focus(); state('Ready');
+      document.dispatchEvent(new Event('sbx-presence'));
     }, function(e){ state('Editor failed to load: ' + e.message); out('The editor library could not load. Check your connection.\n', 'err'); });
     var live = document.querySelector('.ls-fab.on');
     $('sbx-live').textContent = live ? '● ' + live.textContent : '';
@@ -11559,6 +11726,7 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
   function close(){
     root.hidden = true; document.body.classList.remove('sbx-open');
     if(cur){ var ta = cur.ta; cur = null; ta.focus(); }
+    document.dispatchEvent(new Event('sbx-presence'));
   }
   // answer box changed from outside (Live share): mirror it into the editor
   document.addEventListener('input', function(ev){
@@ -11606,5 +11774,11 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     b.onclick = function(){ open(ta, lang); };
     head.appendChild(b);
   });
+  window.SBX = {
+    cur: function(){ return cur; },
+    editor: function(){ return editor; },
+    open: open,
+    close: close
+  };
 })();
 </script></body></html>
