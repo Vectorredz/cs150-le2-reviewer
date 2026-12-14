@@ -9839,7 +9839,7 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     '  try { await pl.consultText(e.data.code);' +
     '    for await (var c of pl.query("true.", {format: "json"})){ if(c.stdout) postMessage({t: "err", s: c.stdout}); if(c.stderr) postMessage({t: "err", s: c.stderr}); }' +
     '  } catch(err){ postMessage({t: "err", s: "consult error: " + err + "\\n"}); postMessage({t: "done"}); return; }' +
-    '  var goal = e.data.query.trim();' +
+    '  var goal = e.data.query.trim().replace(/^\\?-\\s*/, "");' +
     '  if(!goal){ postMessage({t: "out", s: "Program loaded. Type a query in the ?- box and press Run.\\n"}); postMessage({t: "done"}); return; }' +
     '  if(!/\\.\\s*$/.test(goal)) goal += ".";' +
     '  try { for await (var a of pl.query(goal, {format: "prolog"})){' +
@@ -9857,15 +9857,16 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     'import { init, Prolog } from "' + SCRYER + '";' +
     'var ready = init();' +
     '["log","warn","error"].forEach(function(k){ console[k] = function(){ var s = Array.prototype.join.call(arguments, " "); if(/deprecated parameters/.test(s)) return; postMessage({t: k === "log" ? "out" : "err", s: s + "\\n"}); }; });' +
+    'function fmt(v){ if(v === null || v === undefined) return "_"; if(Array.isArray(v)) return "[" + v.map(fmt).join(",") + "]"; if(v.var) return "_"; return v.toString(); }' +
     'onmessage = async function(e){ await ready; postMessage({t: "ready"});' +
     '  var pl = new Prolog(), n = 0, q;' +
     '  try { pl.consultText(e.data.code); } catch(err){ postMessage({t: "err", s: "consult error: " + err + "\\n"}); postMessage({t: "done"}); return; }' +
-    '  var goal = e.data.query.trim().replace(/\\.\\s*$/, "");' +
+    '  var goal = e.data.query.trim().replace(/^\\?-\\s*/, "").replace(/\\.\\s*$/, "");' +
     '  if(!goal){ postMessage({t: "out", s: "Program loaded. Type a query in the ?- box and press Run.\\n"}); postMessage({t: "done"}); return; }' +
     '  try { q = pl.query("catch((" + goal + "), Err__, true).");' +
     '    for(var a of q){ var b = a.bindings, parts = [], err = b.Err__;' +
     '      if(err && !(err.var)){ postMessage({t: "err", s: "error: " + err.toString() + "\\n"}); q.return(); postMessage({t: "done"}); return; }' +
-    '      for(var k in b){ if(k === "Err__" || k.charAt(0) === "_") continue; parts.push(k + " = " + (b[k].var ? "_" : b[k].toString())); }' +
+    '      for(var k in b){ if(k === "Err__" || k.charAt(0) === "_") continue; parts.push(k + " = " + fmt(b[k])); }' +
     '      postMessage({t: "out", s: (parts.length ? parts.join(", ") : "true") + " ;\\n"});' +
     '      if(++n >= 50){ postMessage({t: "err", s: "(stopped after 50 answers)\\n"}); q.return(); postMessage({t: "done"}); return; } }' +
     '    postMessage({t: "out", s: "false.\\n"});' +
@@ -9997,7 +9998,7 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
       return;
     }
     busy = true; $('sbx-run').disabled = true; state('Running…');
-    out((term.textContent ? '\n' : '') + '$ run ' + FILES[lang] + (lang === 'prolog' && qin.value.trim() ? '   ?- ' + qin.value.trim() : '') + '\n', 'cmd');
+    out((term.textContent ? '\n' : '') + '$ run ' + FILES[lang] + (lang === 'prolog' && qin.value.trim() ? '   ?- ' + qin.value.trim().replace(/^\?-\s*/, '') : '') + '\n', 'cmd');
     if(lang === 'python') p = runInWorker('python', code, 15000, 'Starting Python (first run downloads ~10 MB)…');
     else if(lang === 'prolog'){ var eng = $('sbx-engine').value; store('sbx_q_' + cur.id, qin.value); store('sbx_engine', eng);
       p = runInWorker(eng === 'trealla' ? 'trealla' : 'prolog', {code: code, query: qin.value}, 10000, eng === 'trealla' ? 'Starting Trealla Prolog (first run downloads ~6 MB)…' : 'Starting Scryer Prolog (first run downloads ~6 MB)…'); }
@@ -10076,7 +10077,7 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     busy = true; outEl = P.out; stateEl = P.st;
     P.out.textContent = '';
     state('Running…');
-    out('$ run ' + FILES[lang] + (lang === 'prolog' ? '   ?- ' + P.q.value.trim() : '') + '\n', 'cmd');
+    out('$ run ' + FILES[lang] + (lang === 'prolog' ? '   ?- ' + P.q.value.trim().replace(/^\?-\s*/, '') : '') + '\n', 'cmd');
     if(lang === 'python') p = runInWorker('python', code, 15000, 'Starting Python (first run downloads ~10 MB)…');
     else if(lang === 'prolog'){
       var e = P.eng.value;
@@ -10128,7 +10129,7 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     close: close
   };
 })();
-</script><script>window.REV_BUILD='7387a8ff15ef';</script><script>/* Auto-update: when a newer build is published, reload by itself and come back to the same spot. */
+</script><script>window.REV_BUILD='13a1708d7a20';</script><script>/* Auto-update: when a newer build is published, reload by itself and come back to the same spot. */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;          // local file: nothing to check against
   var MINE = window.REV_BUILD, KEY = 'rev_restore', lastKey = 0, pending = false;
