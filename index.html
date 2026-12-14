@@ -9805,11 +9805,14 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
       [/:-|\?-|-->|#=|#\\=|#<==>|#==>|#\\\/|#<|#>|#=<|#>=|\bis\b|=\.\.|\\\+/, 'keyword'],
       [/[a-z][A-Za-z0-9_]*(?=\()/, 'type'], [/[a-z][A-Za-z0-9_]*/, 'identifier']],
       cm: [[/\*\//, 'comment', '@pop'], [/./, 'comment']]}});
+    m.languages.setLanguageConfiguration('prolog', {comments: {lineComment: '%', blockComment: ['/*', '*/']},
+      brackets: [['(', ')'], ['[', ']'], ['{', '}']]});
     m.languages.register({id: 'klang'});
     m.languages.setMonarchTokensProvider('klang', {tokenizer: {root: [
       [/#.*$/, 'comment'], [/"([^"\\]|\\.)*"/, 'string'],
       [/\b(let|letrec|in|fn|match|type|if|then|else|do|unit)\b/, 'keyword'],
       [/\b[A-Z][A-Za-z0-9_]*/, 'type'], [/\d+/, 'number'], [/=>|->|::|\+\+|[=<>+\-*\/|]/, 'operator']]}});
+    m.languages.setLanguageConfiguration('klang', {comments: {lineComment: '#'}});
   }
 
   // ---------- runners ----------
@@ -10018,6 +10021,25 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     b.onclick = function(){ open(ta, lang); };
     head.appendChild(b);
   });
+  // ---------- Ctrl/Cmd+/ in the plain answer boxes ----------
+  var COMMENT = {prolog: '%', python: '#', rust: '//', klang: '#'};
+  function toggleComment(ta, mark){
+    var v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+    var from = v.lastIndexOf('\n', s - 1) + 1;
+    var endAt = (e > s && v[e - 1] === '\n') ? e - 1 : e;
+    var to = v.indexOf('\n', endAt); if(to < 0) to = v.length;
+    var lines = v.slice(from, to).split('\n');
+    var pat = new RegExp('^(\\s*)' + mark.replace(/[\/]/g, '\\$&') + ' ?');
+    var allCommented = lines.every(function(l){ return !l.trim() || pat.test(l); });
+    var changed = lines.map(function(l){
+      if(!l.trim()) return l;
+      return allCommented ? l.replace(pat, '$1') : l.replace(/^(\s*)/, '$1' + mark + ' ');
+    }).join('\n');
+    ta.value = v.slice(0, from) + changed + v.slice(to);
+    ta.setSelectionRange(from, from + changed.length);
+    ta.dispatchEvent(new Event('input', {bubbles: true}));
+  }
+
   // ---------- inline Run + Expand on every code box ----------
   function inlinePanel(ced, ta, lang){
     if(ced._ilr) return ced._ilr;
@@ -10090,6 +10112,9 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
       });
       if(lang === 'prolog') inlinePanel(ced, ta, lang);   // show the ?- box right away
     }
+    ta.addEventListener('keydown', function(e){
+      if(e.key === '/' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); toggleComment(ta, COMMENT[lang] || '#'); }
+    });
     var pop = head.querySelector('.sbx-btn');
     if(pop){ pop.textContent = lang === 'klang' ? 'Open KLang IDE' : 'Pop out \u2197'; head.insertBefore(box, pop); }
     else head.appendChild(box);
