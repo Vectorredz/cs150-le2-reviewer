@@ -258,6 +258,7 @@ body.sbx-open{overflow:hidden}
 .ls-pan p{margin:6px 0}.ls-row{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}
 .ls-pan input{flex:1 1 160px;font-size:16px;padding:8px;border:1px solid #c9d1c9;border-radius:6px}
 .ls-pan button{min-height:40px;padding:6px 12px;border:1px solid #1e5631;border-radius:6px;background:#f3f8f3;color:#1e5631;font-weight:700;cursor:pointer}
+.au-toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:99999;background:#2e7d32;color:#fff;font:700 13px Lato,sans-serif;padding:8px 16px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.25);transition:opacity .5s}.au-toast.gone{opacity:0}
 .ilr-btns{display:inline-flex;gap:6px;margin-left:auto;margin-right:6px}
 .ilr-btn{font:600 12px Lato,sans-serif;padding:3px 9px;border-radius:4px;border:1px solid #3a4049;background:#2f343c;color:#d7dae0;cursor:pointer}
 .ilr-btn:hover{background:#3a4049}
@@ -10126,5 +10127,71 @@ Clause 1: remove the head. Clause 2: keep the head <code>Y</code> and remove X f
     open: open,
     close: close
   };
+})();
+</script><script>window.REV_BUILD='7387a8ff15ef';</script><script>/* Auto-update: when a newer build is published, reload by itself and come back to the same spot. */
+(function(){
+  if(!/^https?:$/.test(location.protocol)) return;          // local file: nothing to check against
+  var MINE = window.REV_BUILD, KEY = 'rev_restore', lastKey = 0, pending = false;
+
+  function toast(text){
+    var t = document.createElement('div');
+    t.className = 'au-toast'; t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(function(){ t.classList.add('gone'); }, 2600);
+    setTimeout(function(){ t.remove(); }, 3200);
+  }
+
+  // ---- come back to where we were after an update reload
+  var saved = null;
+  try{ saved = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); }catch(e){}
+  if(saved){
+    window.addEventListener('load', function(){
+      setTimeout(function(){
+        if(saved.show && window.cs150ShowPart) window.cs150ShowPart(saved.show, true);
+        window.scrollTo(0, saved.y || 0);
+        var ta = saved.focus && document.getElementById(saved.focus);
+        if(ta){
+          ta.focus({preventScroll: true});
+          try{ ta.setSelectionRange(saved.s, saved.e); }catch(e){}
+        }
+        toast('Updated to the newest version');
+      }, 350);
+    });
+  }
+
+  document.addEventListener('keydown', function(){ lastKey = Date.now(); }, true);
+
+  function reloadNow(){
+    var a = document.activeElement, st = {y: window.scrollY, show: document.body.dataset.show};
+    if(a && a.id && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')){
+      st.focus = a.id; st.s = a.selectionStart; st.e = a.selectionEnd;
+    }
+    try{ sessionStorage.setItem(KEY, JSON.stringify(st)); }catch(e){}
+    location.reload();
+  }
+
+  function waitThenReload(){
+    // do not yank the page mid-keystroke: wait for 2 s without typing (at most 20 s)
+    var started = Date.now();
+    toast('New version published, updating…');
+    (function tick(){
+      if(Date.now() - lastKey > 2000 || Date.now() - started > 20000) reloadNow();
+      else setTimeout(tick, 500);
+    })();
+  }
+
+  function check(){
+    if(pending || !MINE) return;
+    fetch('version.json?t=' + Date.now(), {cache: 'no-store'})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(v){
+        if(v && v.build && v.build !== MINE){ pending = true; waitThenReload(); }
+      })
+      .catch(function(){});
+  }
+  setInterval(check, 20000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) check(); });
+  window.addEventListener('focus', check);
+  setTimeout(check, 5000);
 })();
 </script></body></html>
